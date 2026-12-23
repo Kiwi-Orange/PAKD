@@ -13,10 +13,6 @@ import warnings
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-CACHE_DIR = Path("/private/tmp/pollu_supp_mpl")
-CACHE_DIR.mkdir(parents=True, exist_ok=True)
-os.environ.setdefault("MPLCONFIGDIR", str(CACHE_DIR))
-os.environ.setdefault("XDG_CACHE_HOME", str(CACHE_DIR))
 
 import matplotlib as mpl
 import matplotlib.pyplot as plt
@@ -28,7 +24,7 @@ from matplotlib.lines import Line2D
 import make_nature_figure as main
 
 
-OUT_DIR = ROOT / "results" / "nature_figure" / "supplementary"
+OUT_DIR = ROOT.parent / "_outputs" / ROOT.name / "nature_figure" / "supplementary"
 PANEL_DIR = OUT_DIR / "panels"
 
 FIGSIZE = (7.2, 9.4)
@@ -231,7 +227,7 @@ def plot_species_rmse_ranking(ax: plt.Axes, rmse: dict[str, np.ndarray]) -> None
     finite = all_log[np.isfinite(all_log)]
     x_min = max(-10.0, np.floor(np.nanpercentile(finite, 1)) - 0.5)
     x_max = min(7.0, np.ceil(np.nanpercentile(finite, 95)) + 0.5)
-    x_max = max(x_max, 5.0)
+    x_max = 5.0
 
     for method, (label, color, marker) in styles.items():
         vals = log_rmse[method][order]
@@ -510,42 +506,26 @@ def build_figure() -> None:
     print("Computing error maps...", flush=True)
     rmse = species_rmse(trajectories)
 
-    fig = plt.figure(figsize=FIGSIZE)
-    outer = fig.add_gridspec(
-        3,
-        2,
-        height_ratios=[1.06, 1.23, 1.18],
-        hspace=0.28,
-        wspace=0.18,
-        left=0.08,
-        right=0.98,
-        top=0.92,
-        bottom=0.06,
-    )
-
-    ax_a = fig.add_subplot(outer[0, 0])
-    plot_species_rmse_ranking(ax_a, rmse)
-    ax_b = fig.add_subplot(outer[0, 1])
-    plot_time_resolved_error(ax_b, trajectories)
-    plot_teacher_vs_student_errors(fig, outer[1, :], trajectories)
-    ax_d = fig.add_subplot(outer[2, :])
-    plot_phase_diagnostics(ax_d, gamma_bundle)
-
-    # 统一放置 panel label 和标题（与正文大图一致）
-    panel_info = [
-        (outer[0, 0], "a", "QSSA difficulty and surrogate fidelity"),
-        (outer[0, 1], "b", "Time-resolved error"),
-        (outer[1, :], "c", "Teacher vs Student error"),
-        (outer[2, :], "d", "HMM phase diagnostics"),
-    ]
-    for cell, label, title in panel_info:
-        bbox = cell.get_position(fig)
-        y = bbox.y1 + 0.005
-        x_label = bbox.x0 - 0.022
-        x_title = bbox.x0
-        fig.text(x_label, y, label, fontsize=13, fontweight="bold", ha="left", va="bottom")
-        fig.text(x_title, y, title, fontsize=9.5, fontweight="bold", ha="left", va="bottom")
-
+    mpl.rcParams["savefig.pad_inches"] = 0.025
+    fig=plt.figure(figsize=(FIGSIZE[0],8.85))
+    spec=fig.add_gridspec(3,2,height_ratios=[1.06,1.23,.955],hspace=.30,wspace=.18,left=.08,right=.98,top=.92,bottom=.06)
+    a=fig.add_subplot(spec[0,0])
+    plot_species_rmse_ranking(a,rmse)
+    # Avoid clipping the diamonds for the species copied from the reference.
+    a.set_xlim(-10.33,5.35)
+    a.set_ylim(-.96,19.96)
+    a.set_xticks([-8,-4,0,4])
+    b=fig.add_subplot(spec[0,1])
+    plot_time_resolved_error(b,trajectories)
+    b.legend(frameon=False,loc='lower left',handlelength=1.5)
+    plot_teacher_vs_student_errors(fig,spec[1,:],trajectories)
+    d=fig.add_subplot(spec[2,:])
+    plot_phase_diagnostics(d,gamma_bundle)
+    d.texts[0].set_x(gamma_bundle['transition_time']/1.30)
+    for cell,label,title in [(spec[0,0],'a','QSSA difficulty and surrogate fidelity'),(spec[0,1],'b','Time-resolved error'),(spec[1,:],'c','Teacher vs Student error'),(spec[2,:],'d','HMM phase diagnostics')]:
+        box=cell.get_position(fig)
+        fig.text(box.x0-.022,box.y1+.005,label,fontsize=13,fontweight='bold',ha='left',va='bottom')
+        fig.text(box.x0,box.y1+.005,title,fontsize=9.5,fontweight='bold',ha='left',va='bottom')
     fig.savefig(OUT_DIR / "pollu_supp_diagnostics.pdf", facecolor="white")
     fig.savefig(OUT_DIR / "pollu_supp_diagnostics.png", facecolor="white")
     fig.savefig(OUT_DIR / "pollu_supp_diagnostics.svg", facecolor="white")

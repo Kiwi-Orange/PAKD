@@ -14,7 +14,6 @@ import torch
 import torch.nn as nn
 import os
 
-os.environ.setdefault('MPLCONFIGDIR', '/private/tmp/hpn_dream_matplotlib')
 
 import matplotlib.pyplot as plt
 import seaborn as sns

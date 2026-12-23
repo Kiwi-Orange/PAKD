@@ -11,7 +11,6 @@ import time
 import warnings
 from pathlib import Path
 
-os.environ.setdefault("MPLCONFIGDIR", "/private/tmp/pollu_matplotlib")
 
 import matplotlib as mpl
 import matplotlib.pyplot as plt
@@ -25,7 +24,7 @@ from test_student import identify_qssa_candidates_topk, solve_qssa_multi_species
 
 
 ROOT = Path(__file__).resolve().parent
-OUT_DIR = ROOT / "results" / "nature_figure"
+OUT_DIR = ROOT.parent / "_outputs" / ROOT.name / "nature_figure"
 
 TEACHER_MODEL = ROOT / "models" / "ResidualMLP_pollu_1cond_best.pt"
 STUDENT_MODEL = (

@@ -10,7 +10,6 @@ from __future__ import annotations
 import os
 import warnings
 
-os.environ.setdefault("MPLCONFIGDIR", "/private/tmp/fisher_kpp_matplotlib")
 
 import matplotlib as mpl
 import matplotlib.pyplot as plt

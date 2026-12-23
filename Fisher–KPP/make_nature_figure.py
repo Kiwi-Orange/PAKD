@@ -11,7 +11,6 @@ import os
 import warnings
 from pathlib import Path
 
-os.environ.setdefault("MPLCONFIGDIR", "/private/tmp/fisher_kpp_matplotlib")
 
 import matplotlib as mpl
 import matplotlib.pyplot as plt
@@ -24,7 +23,7 @@ from models import MLP, ResidualMLP
 
 
 ROOT = Path(__file__).resolve().parent
-OUT_DIR = ROOT / "results" / "nature_figure"
+OUT_DIR = ROOT.parent / "_outputs" / ROOT.name / "nature_figure"
 PANEL_DIR = OUT_DIR / "panels"
 
 TEACHER_MODEL = ROOT / "models" / "ResidualMLP_fisher_kpp_1cond_n100_best.pt"
@@ -36,7 +35,6 @@ STUDENT_MODEL = (
 )
 GAMMA_DATA = ROOT / "data" / "fisher_kpp" / "teacher_high_res_fisher_kpp_1cond_5000times_n100_with_gammas.npy"
 METADATA = ROOT / "data" / "fisher_kpp" / "teacher_high_res_fisher_kpp_1cond_5000times_n100_metadata.npz"
-DYNAMICS_DATA = ROOT / "results" / "student_dynamics" / "ResidualMLP_step_two_regime" / "discovered_dynamics.npz"
 
 N_GRID = 100
 EPSILON = 0.01
@@ -586,6 +584,27 @@ def save_panel_previews(fig: plt.Figure) -> None:
     fig.savefig(PANEL_DIR / "full_preview.png", facecolor="white", dpi=300)
 
 
+
+def recompute_dynamics(student_bundle):
+    """Fit the pointwise PDE coefficients from the saved model for Fig. 4e."""
+    import analyze_learned_dynamics as ad
+    analyzer = ad.DynamicsAnalyzer(*student_bundle[:3], N_GRID, torch.device("cpu"))
+    x_reg = np.linspace(0, 1, N_GRID + 2)[1:-1]
+    initial = ad.get_fisher_kpp_initial_condition(x_reg, "step")
+    times = np.logspace(-3, 1, 1000)
+    u, du = analyzer.collect_data(initial, times)
+    ts, diff, growth, res = ad.extract_coefficients_pointwise(u, du, analyzer.h, times)
+    first = analyzer.get_student_initial_condition(initial, times[0])
+    trajectory = np.vstack([first[None, :], u])
+    switch = ad.optimize_transition_time(ts, diff, growth, trajectory, times, N_GRID, analyzer.h, first)
+    last = max(1, len(ts) // 5)
+    dynamics = dict(times=ts, D_t=diff, r_t=growth, residuals=res, t_transition=switch,
+                    D_fast=0., r_fast=0., D_slow=np.median(diff[-last:]), r_slow=np.median(growth[-last:]))
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    np.savez_compressed(OUT_DIR / "coefficients_recomputed.npz", **dynamics)
+    return dynamics
+
+
 def build_figure() -> None:
     warnings.filterwarnings("ignore")
     configure_style()
@@ -598,7 +617,7 @@ def build_figure() -> None:
 
     print("Solving BDF and evaluating teacher/student...", flush=True)
     trajectories = compute_trajectories(teacher_bundle, student_bundle)
-    dynamics = dict(np.load(DYNAMICS_DATA))
+    dynamics = recompute_dynamics(student_bundle)
 
     fig = plt.figure(figsize=(8.5, 10.8))
     outer = fig.add_gridspec(3, 2, height_ratios=[2.0, 1.0, 1.05], width_ratios=[1.08, 0.92], hspace=0.22, wspace=0.20)

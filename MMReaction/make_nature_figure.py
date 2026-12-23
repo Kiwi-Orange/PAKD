@@ -10,7 +10,6 @@ import os
 import warnings
 from pathlib import Path
 
-os.environ.setdefault("MPLCONFIGDIR", "/private/tmp/mmreaction_matplotlib")
 
 import matplotlib as mpl
 import matplotlib.pyplot as plt
@@ -23,7 +22,7 @@ from models import MLP, ResidualMLP
 
 
 ROOT = Path(__file__).resolve().parent
-OUT_DIR = ROOT / "results" / "nature_figure"
+OUT_DIR = ROOT.parent / "_outputs" / ROOT.name / "nature_figure"
 
 TEACHER_MODEL = ROOT / "models" / "ResidualMLP_ResidualMLP_multi_50cond_normalized_best.pt"
 STUDENT_MODEL = (
@@ -31,12 +30,6 @@ STUDENT_MODEL = (
     / "models"
     / "students"
     / "student_PAKD_ResidualMLP_from_kd_complete_multiple_50_conditions_blocks1_wp7.0_lasthidden.pt"
-)
-STUDENT_MODEL_V2 = (
-    ROOT
-    / "models"
-    / "students"
-    / "student_PAKDv2_ResidualMLP_from_kd_complete_multiple_50_conditions_blocks1_wp5.0_exempt5_lasthidden.pt"
 )
 GAMMA_DATA = ROOT / "data" / "kd" / "kd_complete_multiple_50_conditions_with_gammas.npy"
 
@@ -232,28 +225,14 @@ def compute_all_trajectories(teacher_bundle, student_bundle, conditions: np.ndar
 
 def stiffness_metrics(trajectory: np.ndarray, method: str = "analytical",
                       time_points: np.ndarray | None = None) -> np.ndarray:
-    """Compute a physically meaningful stiffness ratio for the MM reaction.
+    """Evaluate the physical MM field at the supplied concentrations (Fig. 2e).
 
-    The full 4D MM system has two conserved quantities:
-        E + ES = E0   (total enzyme)
-        S + ES + P = S0   (total substrate/product)
-    These conservation laws give two zero eigenvalues in the 4D Jacobian,
-    which makes the standard max/min eigenvalue ratio ill-defined or inflated
-    by arbitrary numerical cutoffs.
-
-    To avoid this, we eliminate the conserved modes and work with the
-    intrinsic 2D dynamics in (S, P):
-        ES = S0 - S - P
-        E  = E0 - ES = E0 - S0 + S + P
-        dS/dt = -k1 * E * S + km1 * ES
-        dP/dt = k2 * ES
-
-    The stiffness ratio is then max|Re(lambda)| / min|Re(lambda)| of the
-    2x2 reduced Jacobian, which reflects the true timescale separation of
-    the dynamical modes without artificial floors.
-
-    Early time points (t < 1e-6) are excluded to avoid numerical artefacts
-    from model predictions in the initial transient.
+    At the first retained sample, fix E0 = E + ES and S0 = S + ES + P.
+    The Jacobian uses the independent coordinates S and P and the reconstruction
+    E = E0 - S0 + S + P. Take the largest positive decay rate divided by the
+    smallest. Zero or one retained decaying mode gives a plotting value of one.
+    The result depends on the trajectory and does not measure the spectrum of
+    an autonomous student field.
     """
     k1, km1, k2 = PARAMS["k1"], PARAMS["km1"], PARAMS["k2"]
 
@@ -292,7 +271,11 @@ def stiffness_metrics(trajectory: np.ndarray, method: str = "analytical",
 
 
 def plot_hmm_panel(fig: plt.Figure, spec) -> None:
-    data = np.load(GAMMA_DATA)
+    if GAMMA_DATA.exists():
+        data = np.load(GAMMA_DATA)
+    else:
+        from prepare_data import queries
+        data = queries()[1]
     log_time = data[:, 0]
     time = 10**log_time
     conc = data[:, 5:9]
@@ -559,7 +542,7 @@ def plot_stiffness(ax: plt.Axes, trajectories: dict[str, np.ndarray]) -> None:
     ax.set_yscale("log")
     ax.set_xticks(x)
     ax.set_xticklabels(["Mean", "Peak"], fontweight="bold")
-    ax.set_ylabel("Stiffness ratio", labelpad=1.5)
+    ax.set_ylabel("MM Jacobian spectral ratio", labelpad=1.5)
     ax.yaxis.set_major_locator(mpl.ticker.LogLocator(base=10, numticks=4))
     ax.yaxis.set_minor_locator(mpl.ticker.NullLocator())
     ax.legend(
@@ -685,7 +668,7 @@ def build_figure() -> None:
         (outer[1, 0], "b", "HMM phase discovery"),
         (outer[1, 1], "c", "PAKD training"),
         (outer[2, 0], "d", "PAKD student vs QSSA"),
-        (outer[2, 1], "e", "Stiffness reduction"),
+        (outer[2, 1], "e", "Trajectory-based stiffness proxy"),
     ]
     for cell, label, title in panel_info:
         bbox = cell.get_position(fig)

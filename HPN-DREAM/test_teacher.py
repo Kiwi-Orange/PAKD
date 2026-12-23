@@ -11,7 +11,6 @@ import pandas as pd
 import torch
 import os
 
-os.environ.setdefault('MPLCONFIGDIR', '/private/tmp/hpn_dream_matplotlib')
 
 import matplotlib.pyplot as plt
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score

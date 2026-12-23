@@ -1,0 +1,16 @@
+.DS_Store
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+_outputs/
+Source_Data/
+Source_Data.zip
+MMReaction/data/kd/*.npy
+!MMReaction/data/kd/*transition_matrix.npy
+MMReaction/data/teacher/*.npy
+/results/
+/Supplementary/**/results/

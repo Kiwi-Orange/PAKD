@@ -1,0 +1,75 @@
+{
+  "seeds": [
+    42,
+    142,
+    242
+  ],
+  "species": [
+    "S",
+    "I",
+    "R"
+  ],
+  "initial": [
+    0.99,
+    0.01,
+    0.0
+  ],
+  "parameters": {
+    "beta0": 0.6,
+    "beta_inf": 0.15,
+    "Tc": 5.0
+  },
+  "gamma": 0.1,
+  "horizon": 160.0,
+  "macro_start": 15.0,
+  "reference": {
+    "primary": "DOP853",
+    "check": "Radau",
+    "rtol": 1e-12,
+    "atol": 1e-14
+  },
+  "teacher": {
+    "width": 128,
+    "blocks": 3,
+    "epochs_max": 3000,
+    "batch_size": 64,
+    "lr": 0.001,
+    "weight_decay": 1e-05,
+    "scheduler": {
+      "factor": 0.5,
+      "patience": 50,
+      "min_lr": 1e-06,
+      "monitor": "training MSE"
+    },
+    "early_stop": {
+      "patience": 400,
+      "min_delta": 1e-07,
+      "minimum_epochs": 500
+    }
+  },
+  "student": {
+    "width": 128,
+    "blocks": 1,
+    "epochs_max": 1000,
+    "batch_size": 256,
+    "lr": 0.01,
+    "weight_decay": 1e-05,
+    "output_weight": 0.7,
+    "hidden_weight": 0.3,
+    "a": 7.0,
+    "p": 7.0,
+    "lambda_pair": 0.01,
+    "eta": 1.0,
+    "scheduler": {
+      "factor": 0.5,
+      "patience": 20,
+      "min_lr": 1e-06,
+      "monitor": "training total PAKD loss"
+    },
+    "early_stop": {
+      "patience": 150,
+      "min_delta": 1e-07,
+      "minimum_epochs": 200
+    }
+  }
+}

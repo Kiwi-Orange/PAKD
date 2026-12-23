@@ -12,10 +12,6 @@ from pathlib import Path
 from typing import Iterable
 import warnings
 
-CACHE_DIR = Path("/private/tmp/hpn_dream_nature_mpl")
-CACHE_DIR.mkdir(parents=True, exist_ok=True)
-os.environ.setdefault("MPLCONFIGDIR", str(CACHE_DIR))
-os.environ.setdefault("XDG_CACHE_HOME", str(CACHE_DIR))
 
 import matplotlib as mpl
 import matplotlib.pyplot as plt
@@ -29,7 +25,7 @@ from models import MLP, ResidualMLP
 
 
 ROOT = Path(__file__).resolve().parent
-OUT_DIR = ROOT / "results" / "nature_figure"
+OUT_DIR = ROOT.parent / "_outputs" / ROOT.name / "nature_figure"
 PANEL_DIR = OUT_DIR / "panels"
 
 RAW_EXPERIMENTAL_CSV = ROOT / "experimental" / "CSV" / "MCF7_full.csv"
@@ -51,7 +47,7 @@ HIGH_RES = (
 HMM_DATA = (
     ROOT
     / "data"
-    / "hmm_clusters"
+    / "teacher_predictions"
     / "ResidualMLP_MCF7_312cond_raw_best_high_res_36cond_97times_with_phases.npz"
 )
 
@@ -535,10 +531,13 @@ def plot_panel_b(fig: plt.Figure, spec) -> plt.Axes:
     time_points = data["time_points"].astype(float)
     time_indices = data["time_indices"].astype(int)
 
+    # At time zero the saved array has a padding row per condition.
+    # Only positive times have a preceding interval for the HMM features.
     valid_rows = np.flatnonzero(time_indices > 0)
-    if len(valid_rows) < len(post):
-        valid_rows = np.arange(len(post))
-    valid_rows = valid_rows[: len(post)]
+    if len(post) == len(time_indices):
+        post = post[valid_rows]
+    if len(post) != len(valid_rows):
+        raise ValueError("Expected one posterior per positive sampling time")
     times = time_points[time_indices[valid_rows]]
     phase_raw = np.argmax(post, axis=1)
     medians = [np.median(times[phase_raw == k]) for k in range(post.shape[1])]

@@ -1,0 +1,17 @@
+{
+  "arms": [
+    "uniform",
+    "phase"
+  ],
+  "seeds": [
+    42,
+    142,
+    242
+  ],
+  "updates": 2000,
+  "batch_size": 512,
+  "learning_rate": 0.001,
+  "final_learning_rate": 1e-05,
+  "weight_decay": 1e-06,
+  "gradient_clip": 10.0
+}
